@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dia da Família - Quiz</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 font-sans">
+
+    <nav class="bg-blue-600 p-4 text-white shadow-lg mb-8">
+        <div class="container mx-auto flex justify-between items-center">
+            <h1 class="text-2xl font-bold">Dia da Família</h1>
+            <div class="space-x-4">
+                <button onclick="mostrarSecao('home')" class="hover:underline">Início</button>
+                <button onclick="mostrarSecao('admin')" class="hover:underline">Criar Formulário</button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container mx-auto p-4 max-w-4xl">
+
+        <section id="secao-home" class="space-y-6">
+            <h2 class="text-3xl font-semibold text-gray-800 text-center">Formulários Disponíveis</h2>
+            <div id="lista-formularios" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            </div>
+        </section>
+
+        <section id="secao-admin" class="hidden space-y-8">
+            <div class="bg-white p-6 rounded-lg shadow-md">
+                <h2 class="text-xl font-bold mb-4">Novo Formulário</h2>
+                <div class="flex gap-2">
+                    <input type="text" id="input-nome-form" placeholder="Ex: Quiz do Pedro" class="flex-1 border p-2 rounded">
+                    <button onclick="criarFormulario()" class="bg-green-500 text-white px-4 py-2 rounded hover:bg-green-600">Salvar</button>
+                </div>
+            </div>
+
+            <div id="area-questoes" class="hidden bg-white p-6 rounded-lg shadow-md">
+                <h2 class="text-xl font-bold mb-4">Adicionar Questão para: <span id="nome-form-atual"></span></h2>
+                <div class="space-y-4">
+                    <input type="text" id="q-enunciado" placeholder="Pergunta (Ex: Qual o tamanho do meu pé?)" class="w-full border p-2 rounded">
+                    <div class="grid grid-cols-2 gap-2">
+                        <input type="text" id="q-a" placeholder="Opção A" class="border p-2 rounded">
+                        <input type="text" id="q-b" placeholder="Opção B" class="border p-2 rounded">
+                        <input type="text" id="q-c" placeholder="Opção C" class="border p-2 rounded">
+                        <input type="text" id="q-d" placeholder="Opção D" class="border p-2 rounded">
+                    </div>
+                    <select id="q-correta" class="w-full border p-2 rounded">
+                        <option value="A">Correta: A</option>
+                        <option value="B">Correta: B</option>
+                        <option value="C">Correta: C</option>
+                        <option value="D">Correta: D</option>
+                    </select>
+                    <button onclick="adicionarQuestao()" class="w-full bg-blue-500 text-white py-2 rounded hover:bg-blue-600">Adicionar Questão</button>
+                </div>
+            </div>
+        </section>
+
+        <section id="secao-quiz" class="hidden bg-white p-8 rounded-lg shadow-md">
+            <h2 id="quiz-titulo" class="text-2xl font-bold mb-6">Respondendo Quiz</h2>
+            <div class="mb-4">
+                <label class="block font-bold">Seu Nome (Pai/Responsável):</label>
+                <input type="text" id="nome-pai-quiz" class="w-full border p-2 rounded">
+            </div>
+            <div id="quiz-questoes" class="space-y-6"></div>
+            <button onclick="finalizarQuiz()" class="mt-8 w-full bg-green-600 text-white py-3 rounded-lg font-bold">Enviar Respostas</button>
+        </section>
+
+        <section id="secao-ranking" class="hidden bg-white p-8 rounded-lg shadow-md">
+            <h2 class="text-2xl font-bold mb-6 text-center">🏆 Ranking de Acertos</h2>
+            <table class="w-full text-left">
+                <thead>
+                    <tr class="border-b">
+                        <th class="py-2">Nome</th>
+                        <th class="py-2 text-right">Pontuação</th>
+                    </tr>
+                </thead>
+                <tbody id="tabela-ranking"></tbody>
+            </table>
+            <button onclick="mostrarSecao('home')" class="mt-6 w-full bg-gray-500 text-white py-2 rounded">Voltar</button>
+        </section>
+
+    </main>
+
+    <script>
+        const API_URL = 'http://localhost:3000';
+        let formularioIdContexto = null;
+        let questoesAtivas = [];
+
+        function mostrarSecao(secao) {
+            document.getElementById('secao-home').classList.add('hidden');
+            document.getElementById('secao-admin').classList.add('hidden');
+            document.getElementById('secao-quiz').classList.add('hidden');
+            document.getElementById('secao-ranking').classList.add('hidden');
+
+            if (secao === 'home') {
+                document.getElementById('secao-home').classList.remove('hidden');
+                carregarFormularios();
+            } else if (secao === 'admin') {
+                document.getElementById('secao-admin').classList.remove('hidden');
+            } else if (secao === 'quiz') {
+                document.getElementById('secao-quiz').classList.remove('hidden');
+            } else if (secao === 'ranking') {
+                document.getElementById('secao-ranking').classList.remove('hidden');
+            }
+        }
+
+        async function carregarFormularios() {
+            const response = await fetch(`${API_URL}/formularios`);
+            const formularios = await response.json();
+            const lista = document.getElementById('lista-formularios');
+            lista.innerHTML = '';
+
+            formularios.forEach(form => {
+                lista.innerHTML += `
+                    <div class="bg-white p-6 rounded-lg shadow border-l-4 border-blue-500 flex justify-between items-center">
+                        <div>
+                            <h3 class="font-bold text-lg">${form.nome}</h3>
+                        </div>
+                        <div class="space-x-2">
+                            <button onclick="iniciarQuiz(${form.id}, '${form.nome}')" class="bg-blue-100 text-blue-700 px-3 py-1 rounded">Responder</button>
+                            <button onclick="verRanking(${form.id})" class="bg-yellow-100 text-yellow-700 px-3 py-1 rounded">Ranking</button>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        async function criarFormulario() {
+            const nome = document.getElementById('input-nome-form').value;
+            const response = await fetch(`${API_URL}/formularios`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ nome })
+            });
+            const data = await response.json();
+            
+            formularioIdContexto = data.id;
+            document.getElementById('nome-form-atual').innerText = data.nome;
+            document.getElementById('area-questoes').classList.remove('hidden');
+            alert('Formulário criado! Agora adicione as questões.');
+        }
+
+        async function adicionarQuestao() {
+            const payload = {
+                formulario_id: formularioIdContexto,
+                enunciado: document.getElementById('q-enunciado').value,
+                opcao_a: document.getElementById('q-a').value,
+                opcao_b: document.getElementById('q-b').value,
+                opcao_c: document.getElementById('q-c').value,
+                opcao_d: document.getElementById('q-d').value,
+                resposta_correta: document.getElementById('q-correta').value
+            };
+
+            await fetch(`${API_URL}/questoes`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            limparCamposQuestao();
+            alert('Questão adicionada com sucesso!');
+        }
+
+        function limparCamposQuestao() {
+            document.getElementById('q-enunciado').value = '';
+            document.getElementById('q-a').value = '';
+            document.getElementById('q-b').value = '';
+            document.getElementById('q-c').value = '';
+            document.getElementById('q-d').value = '';
+        }
+
+        async function iniciarQuiz(id, nome) {
+            formularioIdContexto = id;
+            document.getElementById('quiz-titulo').innerText = `Respondendo: ${nome}`;
+            
+            const response = await fetch(`${API_URL}/formularios/${id}/questoes`);
+            questoesAtivas = await response.json();
+
+            const container = document.getElementById('quiz-questoes');
+            container.innerHTML = '';
+
+            questoesAtivas.forEach((q, index) => {
+                container.innerHTML += `
+                    <div class="p-4 border rounded bg-gray-50">
+                        <p class="font-bold mb-3">${index + 1}. ${q.enunciado}</p>
+                        <div class="grid grid-cols-1 gap-2">
+                            <label class="flex items-center gap-2 bg-white p-2 border rounded cursor-pointer">
+                                <input type="radio" name="q-${q.id}" value="A"> A) ${q.opcao_a}
+                            </label>
+                            <label class="flex items-center gap-2 bg-white p-2 border rounded cursor-pointer">
+                                <input type="radio" name="q-${q.id}" value="B"> B) ${q.opcao_b}
+                            </label>
+                            <label class="flex items-center gap-2 bg-white p-2 border rounded cursor-pointer">
+                                <input type="radio" name="q-${q.id}" value="C"> C) ${q.opcao_c}
+                            </label>
+                            <label class="flex items-center gap-2 bg-white p-2 border rounded cursor-pointer">
+                                <input type="radio" name="q-${q.id}" value="D"> D) ${q.opcao_d}
+                            </label>
+                        </div>
+                    </div>
+                `;
+            });
+
+            mostrarSecao('quiz');
+        }
+
+        async function finalizarQuiz() {
+            const nomePai = document.getElementById('nome-pai-quiz').value;
+            const respostas = [];
+
+            questoesAtivas.forEach(q => {
+                const selecionada = document.querySelector(`input[name="q-${q.id}"]:checked`);
+                if (selecionada) {
+                    respostas.push({ questao_id: q.id, escolha: selecionada.value });
+                }
+            });
+
+            await fetch(`${API_URL}/tentativas`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    formulario_id: formularioIdContexto,
+                    nome_pai: nomePai,
+                    respostas: respostas
+                })
+            });
+
+            alert('Respostas enviadas!');
+            verRanking(formularioIdContexto);
+        }
+
+        async function verRanking(id) {
+            const response = await fetch(`${API_URL}/ranking/${id}`);
+            const ranking = await response.json();
+            
+            const tabela = document.getElementById('tabela-ranking');
+            tabela.innerHTML = '';
+
+            ranking.forEach(item => {
+                tabela.innerHTML += `
+                    <tr class="border-b">
+                        <td class="py-2 text-gray-700">${item.nome_pai}</td>
+                        <td class="py-2 text-right font-bold text-blue-600">${item.pontuacao} acertos</td>
+                    </tr>
+                `;
+            });
+
+            mostrarSecao('ranking');
+        }
+
+        carregarFormularios();
+    </script>
+</body>
+</html>

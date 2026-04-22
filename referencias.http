@@ -1,0 +1,54 @@
+### Criar um Formulário
+POST http://localhost:3000/formularios
+Content-Type: application/json
+
+{
+  "nome": "Quiz do Joãozinho"
+}
+
+### Criar Questão 1 (ID do formulário deve ser ajustado se necessário)
+POST http://localhost:3000/questoes
+Content-Type: application/json
+
+{
+  "formulario_id": 1,
+  "enunciado": "Qual o tamanho do meu pé?",
+  "opcao_a": "38",
+  "opcao_b": "40",
+  "opcao_c": "42",
+  "opcao_d": "44",
+  "resposta_correta": "C"
+}
+
+### Criar Questão 2
+POST http://localhost:3000/questoes
+Content-Type: application/json
+
+{
+  "formulario_id": 1,
+  "enunciado": "Qual minha cor favorita?",
+  "opcao_a": "Azul",
+  "opcao_b": "Verde",
+  "opcao_c": "Preto",
+  "opcao_d": "Branco",
+  "resposta_correta": "A"
+}
+
+### Buscar Questões do Formulário
+GET http://localhost:3000/formularios/1/questoes
+
+### Pai responde o formulário (Tentativa)
+POST http://localhost:3000/tentativas
+Content-Type: application/json
+
+{
+  "formulario_id": 1,
+  "nome_pai": "Carlos Silva",
+  "respostas": [
+    { "questao_id": 1, "escolha": "C" },
+    { "questao_id": 2, "escolha": "A" }
+  ]
+}
+
+### Ver Ranking do Formulário
+GET http://localhost:3000/ranking/1
